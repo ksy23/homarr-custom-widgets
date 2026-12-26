@@ -1,0 +1,110 @@
+{
+  "$schema": "homarr-custom-widget-v2",
+  "name": "Tailscale Network Topology",
+  "description": "Displays Tailscale Home Relay, hub CPU/Mem/Rx/Tx stats, and peer machine cards with Direct/Relay status, live Rx/Tx bandwidth, and offline filter.",
+  "iconUrl": "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/tailscale.svg",
+  "sources": {
+    "default": {
+      "type": "http",
+      "name": "Prometheus",
+      "baseUrl": "http://prometheus:9090",
+      "networkScope": "private",
+      "auth": "none"
+    }
+  },
+  "requests": {
+    "devices": {
+      "source": "default",
+      "kind": "query",
+      "method": "GET",
+      "path": "/api/v1/query",
+      "query": {
+        "query": "tailscale_devices_info * on(id) group_left() {__name__=~\"tailscale_devices?_last_seen.*\"} or tailscale_devices_info"
+      },
+      "trigger": "load",
+      "auth": "inherit",
+      "permission": "view",
+      "cacheSeconds": 15
+    },
+    "derpRegion": {
+      "source": "default",
+      "kind": "query",
+      "method": "GET",
+      "path": "/api/v1/query",
+      "query": {
+        "query": "tailscaled_home_derp_region_id"
+      },
+      "trigger": "load",
+      "auth": "inherit",
+      "permission": "view",
+      "cacheSeconds": 60
+    },
+    "hubRx": {
+      "source": "default",
+      "kind": "query",
+      "method": "GET",
+      "path": "/api/v1/query",
+      "query": {
+        "query": "sum by (tailscale_machine) (rate(tailscaled_inbound_bytes_total[2m]))"
+      },
+      "trigger": "load",
+      "auth": "inherit",
+      "permission": "view",
+      "cacheSeconds": 15
+    },
+    "hubTx": {
+      "source": "default",
+      "kind": "query",
+      "method": "GET",
+      "path": "/api/v1/query",
+      "query": {
+        "query": "sum by (tailscale_machine) (rate(tailscaled_outbound_bytes_total[2m]))"
+      },
+      "trigger": "load",
+      "auth": "inherit",
+      "permission": "view",
+      "cacheSeconds": 15
+    },
+    "directTraffic": {
+      "source": "default",
+      "kind": "query",
+      "method": "GET",
+      "path": "/api/v1/query",
+      "query": {
+        "query": "sum by (tailscale_machine) (rate(tailscaled_inbound_bytes_total{path=~\"direct_ipv4|direct_ipv6\"}[5m]))"
+      },
+      "trigger": "load",
+      "auth": "inherit",
+      "permission": "view",
+      "cacheSeconds": 15
+    },
+    "hubCpu": {
+      "source": "default",
+      "kind": "query",
+      "method": "GET",
+      "path": "/api/v1/query",
+      "query": {
+        "query": "100 - (avg(rate(node_cpu_seconds_total{mode=\"idle\"}[2m])) * 100)"
+      },
+      "trigger": "load",
+      "auth": "inherit",
+      "permission": "view",
+      "cacheSeconds": 15
+    },
+    "hubMem": {
+      "source": "default",
+      "kind": "query",
+      "method": "GET",
+      "path": "/api/v1/query",
+      "query": {
+        "query": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100"
+      },
+      "trigger": "load",
+      "auth": "inherit",
+      "permission": "view",
+      "cacheSeconds": 15
+    }
+  },
+  "options": {},
+  "template": "<Stack gap=\"xs\" p=\"sm\" style={{ height: \"100%\", overflow: \"auto\" }}><Group justify=\"space-between\" wrap=\"wrap\" gap=\"xs\"><Group gap=\"xs\" wrap=\"nowrap\"><Image src=\"https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/tailscale.svg\" w={20} h={20} /><Stack gap={0}><Text fw={700} size=\"md\">Tailscale Network</Text><Text size=\"xs\" c=\"dimmed\">Nearest & active machines first</Text></Stack></Group><Group gap=\"xs\" wrap=\"nowrap\"><Switch bind=\"hideOffline\" defaultChecked={false} label=\"Hide offline\" size=\"xs\" /><Badge variant=\"light\" color=\"teal\" size=\"sm\">{(data.devices?.data?.result ?? []).length} Machines</Badge><RefreshButton requestId=\"devices\" size=\"xs\" /></Group></Group>{status.devices?.ok === false ? (<Text size=\"sm\" c=\"red\">Failed to query Prometheus.</Text>) : !data.devices ? (<Text size=\"sm\" c=\"dimmed\">Loading tailnet topology...</Text>) : (<Stack gap=\"sm\"><Group justify=\"center\" gap=\"xs\"><Paper withBorder p=\"xs\" radius=\"md\" style={{ minWidth: \"180px\", borderColor: \"var(--mantine-color-dark-4)\" }}><Group justify=\"space-between\" wrap=\"nowrap\"><Stack gap={2}><Group gap={6}><Box style={{ width: \"8px\", height: \"8px\", borderRadius: \"50%\", backgroundColor: \"var(--mantine-color-teal-4)\" }} /><Text fw={700} size=\"sm\">Home relay</Text></Group><Text size=\"xs\" c=\"dimmed\">{Number((data.derpRegion?.data?.result ?? []).find((r) => (r.metric?.tailscale_machine || \"\").toLowerCase() === \"rpi\")?.value[1] ?? (data.derpRegion?.data?.result ?? []).find(() => true)?.value[1] ?? 0) === 12 ? \"Chicago (ord)\" : \"DERP #\" + ((data.derpRegion?.data?.result ?? []).find(() => true)?.value[1] ?? \"-\")}</Text></Stack><Stack gap={2} align=\"flex-end\"><TablerIcon name=\"broadcast\" size={16} color=\"gray\" /><Text size=\"xs\" c=\"dimmed\">UDP</Text></Stack></Group></Paper><Paper withBorder p=\"xs\" radius=\"md\" style={{ minWidth: \"320px\", borderColor: \"var(--mantine-color-dark-4)\" }}><Group justify=\"space-between\" align=\"flex-start\" wrap=\"nowrap\"><Stack gap={2}><Group gap={6}><TablerIcon name=\"arrows-split-2\" size={16} color=\"var(--mantine-color-teal-4)\" /><Text fw={700} size=\"md\">rpi</Text><Badge size=\"xs\" variant=\"light\" color=\"teal\">Hub</Badge></Group><Text size=\"xs\" ff=\"monospace\" c=\"dimmed\">{(data.devices?.data?.result ?? []).find((d) => (d.metric?.hostname || \"\").toLowerCase() === \"rpi\")?.metric?.tailscale_ip ?? \"100.x.x.x\"}</Text></Stack><Stack gap={2} align=\"flex-end\"><Group gap=\"xs\"><Text size=\"xs\" c=\"dimmed\">CPU <Text span fw={700} c=\"gray.2\">{Math.round(Number((data.hubCpu?.data?.result ?? []).find(() => true)?.value[1] ?? 0))}%</Text></Text><Text size=\"xs\" c=\"dimmed\">Mem <Text span fw={700} c=\"gray.2\">{Math.round(Number((data.hubMem?.data?.result ?? []).find(() => true)?.value[1] ?? 0))}%</Text></Text></Group><Text size=\"xs\" c=\"dimmed\">↓ {((Number((data.hubRx?.data?.result ?? []).find((r) => (r.metric?.tailscale_machine || \"\").toLowerCase() === \"rpi\")?.value[1] ?? 0)) / 1024).toFixed(1)}K/s  ↑ {((Number((data.hubTx?.data?.result ?? []).find((t) => (t.metric?.tailscale_machine || \"\").toLowerCase() === \"rpi\")?.value[1] ?? 0)) / 1024).toFixed(1)}K/s</Text></Stack></Group></Paper></Group><Divider label=\"Tailnet Nodes\" labelPosition=\"center\" /><SimpleGrid cols={{ base: 1, sm: 2, md: 4 }} spacing=\"xs\">{(data.devices?.data?.result ?? []).filter((d) => (d.metric?.hostname || \"\").toLowerCase() !== \"rpi\").map((item, idx) => ({ id: item.metric?.id || item.metric?.hostname || idx, hostname: item.metric?.hostname || item.metric?.name || \"Unknown\", os: item.metric?.os || \"unknown\", ip: item.metric?.tailscale_ip || item.metric?.address || \"-\", hasAgent: (data.derpRegion?.data?.result ?? []).some((a) => (a.metric?.tailscale_machine || \"\").toLowerCase() === (item.metric?.hostname || \"\").toLowerCase()), isDirect: Number((data.directTraffic?.data?.result ?? []).find((dt) => (dt.metric?.tailscale_machine || \"\").toLowerCase() === (item.metric?.hostname || \"\").toLowerCase())?.value[1] ?? 0) > 0, rxBps: Number((data.hubRx?.data?.result ?? []).find((r) => (r.metric?.tailscale_machine || \"\").toLowerCase() === (item.metric?.hostname || \"\").toLowerCase())?.value[1] ?? 0), txBps: Number((data.hubTx?.data?.result ?? []).find((t) => (t.metric?.tailscale_machine || \"\").toLowerCase() === (item.metric?.hostname || \"\").toLowerCase())?.value[1] ?? 0), lastRaw: Number(item.value[1] ?? 0), ageSec: Number(item.value[1] ?? 0) > 1 ? Math.max(0, Math.floor(Date.now() / 1000) - Number(item.value[1])) : 99999999 })).filter((peer) => !inputs.hideOffline || peer.ageSec < 3600).sort((a, b) => a.ageSec - b.ageSec).map((peer) => (<Paper key={peer.id} withBorder p=\"xs\" radius=\"md\" style={{ borderColor: peer.ageSec < 300 ? \"var(--mantine-color-dark-4)\" : \"var(--mantine-color-dark-6)\", opacity: peer.ageSec < 3600 ? 1 : 0.72 }}><Stack gap={4}><Group justify=\"space-between\" wrap=\"nowrap\"><Group gap={6} wrap=\"nowrap\"><Box style={{ width: \"8px\", height: \"8px\", borderRadius: \"50%\", backgroundColor: peer.ageSec < 300 ? \"var(--mantine-color-teal-4)\" : peer.ageSec < 3600 ? \"var(--mantine-color-yellow-5)\" : \"var(--mantine-color-red-5)\" }} /><Text fw={700} size=\"sm\" truncate>{peer.hostname}</Text></Group><TablerIcon name={peer.os === \"linux\" ? \"server\" : peer.os === \"windows\" ? \"device-desktop\" : \"device-mobile\"} size={15} color=\"gray\" /></Group><Text size=\"xs\" c=\"dimmed\" ff=\"monospace\">{peer.os} {peer.ip}</Text><Group justify=\"space-between\" wrap=\"nowrap\"><Text size=\"xs\" c={peer.ageSec < 300 ? \"teal\" : peer.ageSec < 3600 ? \"yellow\" : \"red\"}>{peer.ageSec < 300 ? (peer.hasAgent ? (peer.isDirect ? \"Direct\" : \"Through a relay\") : \"Online\") : peer.ageSec < 3600 ? \"Offline \" + Math.floor(peer.ageSec / 60) + \"m\" : peer.ageSec < 86400 ? \"Offline \" + Math.floor(peer.ageSec / 3600) + \"h\" : peer.ageSec < 99999999 ? \"Offline \" + Math.floor(peer.ageSec / 86400) + \"d\" : \"Offline\"}</Text><Text size=\"xs\" c=\"dimmed\" ff=\"monospace\">{peer.hasAgent ? \"↓ \" + (peer.rxBps >= 1048576 ? (peer.rxBps / 1048576).toFixed(1) + \"M/s\" : (peer.rxBps / 1024).toFixed(1) + \"K/s\") + \" ↑ \" + (peer.txBps >= 1048576 ? (peer.txBps / 1048576).toFixed(1) + \"M/s\" : (peer.txBps / 1024).toFixed(1) + \"K/s\") : peer.os === \"android\" || peer.os === \"ios\" ? \"No metrics from mobile\" : \"No agent on this machine\"}</Text></Group></Stack></Paper>))}</SimpleGrid></Stack>)}</Stack>"
+}

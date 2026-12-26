@@ -1,16 +1,13 @@
-# Homarr v2 Tailscale Devices Info Widget (Prometheus)
+# Homarr v2 Tailscale Widgets (Prometheus)
 
-A custom widget for **Homarr v2** that displays your Tailscale tailnet nodes—including `hostname`, `name`, `client_version`, `os`, `tailscale_ip`, and color-coded `last_seen` timestamps—queried directly from Prometheus.
+A collection of custom widgets for **Homarr v2** built using the `homarr-custom-widget-v2` schema to monitor your Tailscale tailnet via **Prometheus**.
 
-## Features
+## Included Widgets
 
-* **Joined Tailscale Metrics:** Uses a PromQL `group_left` join to combine metadata from `tailscale_devices_info` with live check-in timestamps from `tailscale_devices_last_seen`.
-* **Color-Coded `last_seen` Badges:**
-  * 🟢 **Green (`Just now` / `< 5m ago`):** Actively online
-  * 🟡 **Yellow (`5m – 1h ago`):** Recently active / idle
-  * ⚪ **Gray (`> 1h ago` or `-`):** Offline or no timestamp available
-* **Live & Persistent Sorting:** Includes interactive header dropdowns (`hostname`, `name`, `client_version`, `os`, `tailscale_ip`, `last_seen`) with natural numeric sorting (so IPs and versions order accurately) plus persistent board options.
-* **Clean `14px` Table Layout:** Scrollable X/Y table sized for comfortable reading on desktop and mobile dashboards.
+| Widget | File | Purpose |
+| :--- | :--- | :--- |
+| **1. Tailscale Network Topology** | [`tailscale-network-topology-widget.json`](./tailscale-network-topology-widget.json) | Card-based network topology view displaying your **Home Relay** (DERP region), central **Hub** node (`rpi` IP, CPU %, Memory %, and live `↓ Rx ↑ Tx` speeds), and a 4-column grid of peer machine cards sorted by active/nearest status with **Direct vs. Relay** badges, per-node live bandwidth, and a **Hide offline** toggle. |
+| **2. Tailscale Devices Info (Table)** | [`tailscale-devices-info-widget.json`](./tailscale-devices-info-widget.json) | Scrollable `14px` table displaying `hostname`, `name`, `client_version`, `os`, `tailscale_ip`, and color-coded `last_seen` badges with live and persistent column sorting. |
 
 ---
 
@@ -18,53 +15,63 @@ A custom widget for **Homarr v2** that displays your Tailscale tailnet nodes—i
 
 1. **Homarr v2** (with Custom Widgets v2 support).
 2. **Prometheus** server reachable from your Homarr instance.
-3. **[adinhodovic/tailscale-exporter](https://github.com/adinhodovic/tailscale-exporter)** scraping your Tailscale API and feeding metrics into Prometheus.
+3. **[adinhodovic/tailscale-exporter](https://github.com)** scraping the Tailscale API for device inventory and `last_seen` timestamps.
+4. *(Optional, for Topology Hub/Peer Bandwidth & Direct/Relay status)* **Local `tailscaled` client metrics (`:5252`)** and **`node_exporter`** scraped by Prometheus.
 
 ---
 
-## Step 1: Configure `tailscale-exporter` & Prometheus
+## Step 1: Configure Prometheus Scrape Jobs
 
-1. Deploy `adinhodovic/tailscale-exporter` with your Tailscale API credentials (`TAILSCALE_API_KEY` or OAuth client credentials and `TAILSCALE_TAILNET`). By default, it exposes metrics on port **`8080`** at `/metrics`.
-2. Add the scrape job to your `prometheus.yml`:
+### 1. Tailscale Cloud API Exporter (Required for Both Widgets)
+Deploy `adinhodovic/tailscale-exporter` with your Tailscale API key or OAuth credentials and add it to `prometheus.yml`:
 
 ```yaml
 scrape_configs:
   - job_name: 'tailscale'
     static_configs:
-      - targets: ['<tailscale-exporter-ip>:8080']
+      - targets: ['<tailscale-exporter-ip>:9250']
 ```
 
-3. Reload or restart Prometheus and verify that `tailscale_devices_info` appears under **Status → Targets** and **Graph**.
+### 2. Local `tailscaled` Client Metrics (Optional — Powers Topology Rx/Tx, DERP Relay & Direct Status)
+To populate the **Home Relay** card, hub/peer **`↓ Rx ↑ Tx`** speeds, and **`Direct` / `Through a relay`** labels in the Topology widget, enable Tailscale's local metrics endpoint on your hub (`100.100.100.100` locally or `<tailscale-ip>:5252` across nodes) and relabel each target with `tailscale_machine`:
+
+```yaml
+  - job_name: 'tailscale-clients'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['100.100.100.100']
+        labels:
+          tailscale_machine: 'rpi'
+      - targets: ['100.106.170.68:5252']
+        labels:
+          tailscale_machine: 'MainPC'
+```
+
+*(Note: Any machine not scraped by `tailscale-clients` automatically displays `No agent on this machine` or `No metrics from mobile` on its topology card.)*
 
 ---
 
-## Step 2: Import into Homarr v2
+## Step 2: Import Widgets into Homarr v2
 
-1. Open Homarr and navigate to **Management → Custom Widgets**.
-2. Click **Import** and upload `tailscale-devices-info-widget.json`.
-3. On the Custom Widgets list, click **Actions (⋮) → Configure sources** on **Tailscale Devices Info (Table)** and change `http://prometheus:9090` to your Prometheus server URL.
-4. Go to your dashboard, enter **Edit Mode**, click **Add item → Widget**, and select **Tailscale Devices Info (Table)**.
+1. Open Homarr and go to **Management → Custom Widgets**.
+2. Click **Import** and upload `tailscale-network-topology-widget.json` and/or `tailscale-devices-info-widget.json`.
+3. On the Custom Widgets list, click **Actions (⋮) → Configure sources** on each imported widget and update `http://prometheus:9090` to your Prometheus server URL.
+4. Enter **Edit Mode** on your dashboard, click **Add item → Widget**, and place the widget(s) on your board.
 
 ---
 
-## Widget Options (Persistent Settings)
+## Widget Controls & Options
 
-Open the widget's settings while in board **Edit Mode** to set your persistent defaults:
-
-| Option | Description | Default |
-| :--- | :--- | :--- |
-| **Default Sort Column** | Column to sort by on load (`hostname`, `name`, `client_version`, `os`, `tailscale_ip`, `last_seen`) | `last_seen` |
-| **Default Sort Order** | Sort direction on load (`asc` or `desc`) | `desc` |
+* **Tailscale Network Topology:**
+  * Use the **Hide offline** switch in the top-right header to dynamically filter out devices inactive for more than 1 hour.
+  * To change the central hub hostname from `rpi`, edit the `"rpi"` hostname strings in the widget's template under **Management → Custom Widgets → Edit**.
+* **Tailscale Devices Info (Table):**
+  * Use the header dropdowns for instant sorting, or set persistent defaults (`Default Sort Column` and `Default Sort Order`) in the widget settings while in board **Edit Mode**.
 
 ---
 
 ## Screenshot
 
 ![Tailscale Device List](tailscale-devices-info-widget.png)
+![Tailscale Network Topology Widget](tailscale-network-topology-widget.png)
 
----
-
-## Troubleshooting
-
-* **`last_seen` shows `-` for all devices:** Depending on your exporter version or Tailscale API behavior, the `last_seen` metric may join on `name` or `hostname` instead of `id`. Open the widget's **Requests** tab in Homarr and update `on(id)` in the PromQL query to `on(name)` or `on(hostname)`.
-* **Failed to query Prometheus:** Confirm your Prometheus source URL is accessible from the Homarr container and that **Network Scope** is set to `private` for local/LAN IPs.
