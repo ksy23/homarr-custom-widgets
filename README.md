@@ -1,6 +1,6 @@
 # Homarr v2 Custom Network & VPN Widgets (Prometheus)
 
-A collection of custom widgets for **Homarr v2** built using the `homarr-custom-widget-v2` schema. These widgets query **Prometheus** directly to display real-time stats, topology cards, device tables, and live bandwidth sparklines for **TP-Link Deco** mesh routers, **WireGuard** (including PiVPN and multi-server setups), and **Tailscale** networks.
+A collection of custom widgets for **Homarr v2** built using the `homarr-custom-widget-v2` schema. These widgets query **Prometheus** directly to display real-time stats, unified topology cards, device tables, and live bandwidth sparklines for **TP-Link Deco** mesh routers, **WireGuard** (including PiVPN and multi-server setups), and **Tailscale** networks.
 
 ## Repository Structure
 
@@ -29,7 +29,7 @@ A collection of custom widgets for **Homarr v2** built using the `homarr-custom-
 ### 1. [Tailscale Network Suite (2 Widgets)](./tailscale/README.md)
 * **Exporters:** [`adinhodovic/tailscale-exporter`](https://github.com) + local `tailscaled` client metrics (`:5252`)
 * **Widgets:**
-  * **[`tailscale-network-topology-widget.json`](./tailscale/tailscale-network-topology-widget.json):** Visual network card topology showing Home Relay (DERP), central hub stats (CPU, Memory, live Rx/Tx), 4-column peer cards with Direct/Relay indicators, per-node Rx/Tx speeds, and a live **Hide offline** filter toggle.
+  * **[`tailscale-network-topology-widget.json`](./tailscale/tailscale-network-topology-widget.json):** Unified network card topology with a live Hub selector dropdown, dynamic DERP region badges (`12 (ord)`) via Tailscale's controlplane DERP map, OS/IP, color-coded client version update status, Gregorian `YYYY-MM-DD` Added and Key Expiry dates (with 7-day red alert borders), `Direct`/`Relay` path indicators, `Healthy`/`Warn` status, live `↓ Rx ↑ Tx` bandwidth, and a **Hide offline** filter toggle.
   * **[`tailscale-devices-info-widget.json`](./tailscale/tailscale-devices-info-widget.json):** Scrollable `14px` table displaying `hostname`, `name`, `client_version`, `os`, `tailscale_ip`, and color-coded `last_seen` badges with live + persistent sorting.
 
 ### 2. [TP-Link Deco Mesh Suite (4 Widgets)](./deco/README.md)
@@ -53,9 +53,9 @@ A collection of custom widgets for **Homarr v2** built using the `homarr-custom-
 2. **Import into Homarr v2:**
    * Open Homarr and go to **Management → Custom Widgets**.
    * Click **Import** and upload the desired `.json` file(s).
-3. **Configure Prometheus Source:**
+3. **Configure Sources:**
    * On the Custom Widgets list, click **Actions (⋮) → Configure sources** on each imported widget.
-   * Update the default `http://prometheus:9090` URL to match your Prometheus instance (and add authentication if enabled).
+   * Update the default `http://prometheus:9090` URL to match your Prometheus instance (and verify `https://controlplane.tailscale.com` for the Tailscale Topology widget).
 4. **Add to Your Dashboard:**
    * Enter **Edit Mode** on your Homarr board, click **Add item → Widget**, and select your imported widget(s).
 
