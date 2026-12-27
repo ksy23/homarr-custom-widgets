@@ -57,7 +57,7 @@ To populate the **`12 (ord)`** DERP region badges, **`↓ Rx ↑ Tx`** speeds, *
 2. Click **Import** and upload `tailscale-network-topology-widget.json` and/or `tailscale-devices-info-widget.json`.
 3. On the Custom Widgets list, click **Actions (⋮) → Configure sources** on each imported widget:
    * **Prometheus:** Update `http://prometheus:9090` to your Prometheus server URL (`networkScope: private`).
-   * **Tailscale DERP Map** *(Topology widget only)*: Keep `baseUrl` set to `https://tailscale.com` (`networkScope: public`) so DERP region codes (`nyc`, `ord`, `dfw`, etc.) resolve dynamically at runtime.
+   * **Tailscale DERP Map** *(Topology widget only)*: Keep `baseUrl` set to `https://controlplane.tailscale.com` (`networkScope: public`) so DERP region codes (`nyc`, `ord`, `dfw`, etc.) resolve dynamically at runtime.
 4. Enter **Edit Mode** on your dashboard, click **Add item → Widget**, and place the widget(s) on your board.
 
 ---
@@ -73,6 +73,7 @@ To populate the **`12 (ord)`** DERP region badges, **`↓ Rx ↑ Tx`** speeds, *
 
 ### Tailscale Devices Info (Table)
 * Use the header dropdowns for instant sorting, or save persistent defaults (`Default Sort Column` and `Default Sort Order`) in the widget settings while in board **Edit Mode**.
+
 
 ---
 
